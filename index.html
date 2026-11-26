@@ -1,0 +1,275 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>예산집행 데모</title>
+<style>
+/* 교수님 사이트(aidx.ditcloud.net) 색 변수 그대로 */
+:root{color-scheme:light;--bg:#f5f6f8;--card:#fff;--line:#e5e7eb;--line2:#f1f2f4;--ink:#111827;--sub:#6b7280;--faint:#9ca3af;
+--blue:#1d4ed8;--accent-bg:#eff6ff;--green:#15803d;--ok-bg:#dcfce7;--orange:#b45309;--near-bg:#fef3c7;--red:#dc2626;--bad-bg:#fee2e2;--teal:#0f766e;
+--spent-bar:#22c55e;--commit-bar:#f59e0b;--head:#f9fafb;--cat:#eef2f7;
+--hover-cat:#dde5f0;--hover-line:#dbeafe;--hover-sub:#e8f0fe;--l2:#fbfcfd;--l3:#f6f8fb}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Pretendard","Malgun Gothic",sans-serif;font-size:14px}
+.wrap{max-width:1360px;margin:0 auto;padding:20px 16px 60px}
+.demo{background:var(--near-bg);color:#92400e;border:1px solid #fcd34d;border-radius:8px;padding:8px 12px;font-size:13px;margin-bottom:14px}
+h1{font-size:22px;margin:4px 0 2px;font-weight:800}
+.meta{color:var(--sub);font-size:13px;margin-bottom:16px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-bottom:12px}
+.card{background:var(--cbg,var(--card));border:1px solid var(--line);border-left:4px solid var(--c);border-radius:10px;padding:12px 14px}
+.card .k{color:var(--sub);font-size:12px}.card .v{font-size:24px;font-weight:800;color:var(--c);margin-top:4px}.card .v small{font-size:13px;color:var(--sub);font-weight:500}
+.bar{display:flex;height:10px;border-radius:6px;overflow:hidden;background:var(--line);margin:6px 0 4px}
+.legend{font-size:12px;color:var(--sub);display:flex;gap:14px;flex-wrap:wrap;margin-bottom:18px}
+.legend i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:4px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px}
+.tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
+.tools input{flex:1;min-width:180px;padding:7px 10px;border:1px solid var(--line);border-radius:7px;background:var(--card);color:var(--ink)}
+button{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:7px;padding:6px 11px;cursor:pointer;font:inherit;font-size:13px}
+button:hover{background:var(--accent-bg)} button.primary{background:var(--blue);border-color:var(--blue);color:#fff}
+.hint{font-size:12.5px;color:var(--sub)}
+.tbl-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;min-width:980px}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap;transition:background .08s}
+th{background:var(--head);font-size:11.5px;color:var(--sub);font-weight:700;position:sticky;top:0;border-bottom:2px solid var(--line)}
+td.name,th.name{text-align:left;white-space:normal}
+/* 1단계: 비목 */
+tr.cat td{background:var(--cat);font-weight:800;cursor:pointer;border-bottom:1px solid #d9e0ea}
+tr.cat td:first-child{box-shadow:inset 4px 0 0 var(--blue)}
+tr.cat td.name::before{content:"▸ ";color:var(--blue)} tr.cat.open td.name::before{content:"▾ "}
+tr.cat:hover td{background:var(--hover-cat)}
+/* 2단계: 내역 */
+tr.line td{background:var(--card)}
+tr.line td.name{padding-left:44px}
+tr.line:hover td{background:var(--hover-line)}
+tr.line:hover td:first-child{box-shadow:inset 4px 0 0 #60a5fa}
+tr.has-sub{cursor:pointer} tr.has-sub td.name::before{content:"▸ ";color:var(--sub)} tr.has-sub.open td.name::before{content:"▾ "}
+tr.has-sub.open td{background:var(--l2)}
+/* 3단계: 계정과목 */
+tr.sub td{background:var(--l3);font-size:12.5px;padding-top:5px;padding-bottom:5px;border-bottom:1px dashed #dfe4ec;color:#374151}
+tr.sub td.name{padding-left:88px;color:var(--sub)}
+tr.sub td:first-child{box-shadow:inset 58px 0 0 var(--l3),inset 60px 0 0 #cbd5e1}
+tr.sub:hover td{background:var(--hover-sub)}
+tr.sub:hover td:first-child{box-shadow:inset 58px 0 0 var(--hover-sub),inset 60px 0 0 #60a5fa}
+.tree{color:var(--faint);margin-right:6px}
+td.dbl{cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px}
+td.dbl:hover{outline:2px solid var(--blue);outline-offset:-2px;background:#fff !important}
+.c-blue{color:var(--blue)}.c-green{color:var(--green)}.c-orange{color:var(--orange)}.c-red{color:var(--red)}.c-sub{color:var(--sub)}
+.sm{font-size:11.5px;color:var(--sub)}
+.pct{display:inline-flex;align-items:center;gap:6px}.pct .b{width:54px;height:6px;background:var(--line);border-radius:3px;overflow:hidden}.pct .b i{display:block;height:100%;background:var(--spent-bar)}
+tr.total td{font-weight:700;border-top:2px solid var(--ink)}
+.modal-bg{position:fixed;inset:0;background:rgba(10,15,25,.45);display:none;align-items:center;justify-content:center;padding:16px;z-index:10}
+.modal{background:var(--card);border-radius:12px;width:min(1280px,96vw);max-height:90vh;display:flex;flex-direction:column;box-shadow:0 20px 60px rgba(0,0,0,.25)}
+.modal header{padding:14px 18px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+.modal header b{font-size:16px}.modal .body{padding:12px 18px;overflow:auto}
+.modal .body{padding-top:0;overscroll-behavior:contain}
+html.modal-open,html.modal-open body{overflow:hidden}
+.modal-bg{overscroll-behavior:contain}
+.modal .body > :first-child{margin-top:12px}
+.modal .body > table:first-child{margin-top:0}
+.modal .body th{top:0;z-index:2;background:#f3f4f6;border-bottom:0;box-shadow:inset 0 -1px 0 #d1d5db}
+.modal table{min-width:0}.modal td,.modal th{white-space:normal}
+.modal footer{padding:12px 18px;border-top:1px solid var(--line);display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+.form{display:grid;grid-template-columns:minmax(0,1fr) 240px 180px auto;gap:8px;margin-top:10px}
+.form input{padding:7px 9px;border:1px solid var(--line);border-radius:7px;background:var(--card);color:var(--ink);font:inherit;min-width:0}
+.form5{grid-template-columns:260px minmax(0,1fr) 230px 170px auto} .form5.wide{grid-template-columns:420px minmax(0,1fr) 220px 160px auto} .form select{padding:7px 8px;border:1px solid var(--line);border-radius:7px;background:#fff;font:inherit;color:var(--ink);min-width:0}
+td.ed{cursor:text} td.ed:hover{background:var(--accent-bg)}
+.edit-in{width:100%;padding:5px 7px;border:1px solid var(--blue);border-radius:6px;font:inherit;background:#fff;color:var(--ink);min-width:80px}
+@media (max-width:640px){.form,.form5{grid-template-columns:1fr 1fr}.form input:first-child{grid-column:1/-1}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="demo">데모 페이지입니다.</div>
+  <h1>예산집행</h1>
+  <div class="meta">DIT AID 통합성과시스템 · 2026 1차년도 · 예산표 <b id="asof"></b> · 금액 단위 원</div>
+  <div class="cards" id="cards"></div>
+  <div class="bar" id="bar"></div>
+  <div class="legend"><span><i style="background:var(--spent-bar)"></i>집행완료</span><span><i style="background:var(--commit-bar)"></i>집행 예정</span><span><i style="background:var(--line)"></i>잔액</span></div>
+  <div class="panel">
+    <div class="tools">
+      <input id="q" placeholder="내역 검색 (예: 재직자, 바이브코딩)">
+      <button id="openAll">모두 펼치기</button>
+      <button id="exportBtn">집행 예정 내보내기</button>
+      <button id="importBtn">가져오기</button>
+      <input type="file" id="importFile" accept=".json" hidden>
+    </div>
+    <div class="hint" style="margin-bottom:8px">집행완료 금액을 <b>클릭</b>하면 상세집행내역이, 집행 예정 금액을 <b>클릭</b>하면 사유·예정 금액 입력 창이 열립니다. 잔액 = 현재예산 − 집행완료 − 집행 예정, 실잔액 = 현재예산 − 집행완료.</div>
+    <div class="tbl-wrap"><table>
+      <thead><tr><th class="name">내역</th><th>기준예산</th><th>현재예산</th><th>집행완료</th><th>집행 예정</th><th>잔액 / 실잔액</th><th>집행률</th></tr></thead>
+      <tbody id="tb"></tbody>
+    </table></div>
+  </div>
+</div>
+<div class="modal-bg" id="mbg"><div class="modal" role="dialog" aria-modal="true">
+  <header><div><b id="mt"></b><div class="sm" id="ms"></div></div><button id="mx" aria-label="닫기">✕</button></header>
+  <div class="body" id="mb"></div>
+  <footer id="mf"></footer>
+</div></div>
+<script>
+const DATA = {"asof":"2026.11.26.(목) 기준","source":"2026년 AID 전환 중점 전문대학 지원사업 사업비(2026.11.26. 수정).xls","lines":[{"id":1,"base":100000000,"cat":0,"name":"AI 마스터 교직원 제도","budget":100000000,"spent":23194690,"rows":[{"row":4,"acct":"인건비","budget":100000000,"spent":23194690}],"items":[{"d":"2026-08-19","t":"직원 8월 급여","a":3872700,"acct":"인건비","row":4},{"d":"2026-09-14","t":"직원 명절(추석) 상여금","a":600000,"acct":"인건비","row":4},{"d":"2026-09-18","t":"직원 9월 급여","a":5457000,"acct":"인건비","row":4},{"d":"2026-10-02","t":"직원 9월 4대보험료 법인부담금 납부","a":587960,"acct":"인건비","row":4},{"d":"2026-10-19","t":"직원 10월 급여","a":5457000,"acct":"인건비","row":4},{"d":"2026-11-02","t":"직원 10월 4대보험료 법인부담금 납부","a":587960,"acct":"인건비","row":4},{"d":"2026-11-02","t":"10월 직원 연장근무수당","a":96570,"acct":"인건비","row":4},{"d":"2026-11-23","t":"직원 11월 급여","a":6535500,"acct":"인건비","row":4}]},{"id":2,"base":50000000,"cat":0,"name":"교직원 인센티브(성과급 등)","budget":50000000,"spent":7200000,"rows":[{"row":5,"acct":"인건비","budget":50000000,"spent":7200000}],"items":[{"d":"2026-10-15","t":"교직원 인센티브(성과급 등) 보직수당 지급(8, 9월)","a":3600000,"acct":"인건비","row":5},{"d":"2026-11-02","t":"교직원 인센티브(성과급 등) 보직수당 지급(10월)","a":1800000,"acct":"인건비","row":5},{"d":"2026-11-18","t":"교직원 인센티브(성과급 등) 보직수당 지급(11월)","a":1800000,"acct":"인건비","row":5}]},{"id":3,"base":4000000,"cat":1,"name":"대학행정(IAAS) AI 전환","budget":4000000,"spent":0,"rows":[{"row":6,"acct":"기타교육운영비","budget":4000000,"spent":0}],"items":[]},{"id":4,"base":1000000,"cat":1,"name":"DIT AI 윤리헌장 제도화","budget":1000000,"spent":0,"rows":[{"row":7,"acct":"기타교육운영비","budget":1000000,"spent":0}],"items":[]},{"id":5,"base":2000000,"cat":1,"name":"AI 윤리 교육과정 개발 및 운영","budget":2000000,"spent":0,"rows":[{"row":8,"acct":"기타교육운영비","budget":2000000,"spent":0}],"items":[]},{"id":6,"base":10000000,"cat":1,"name":"AI+ 마이크로디그리 과정 개편 및 운영","budget":10000000,"spent":0,"rows":[{"row":9,"acct":"기타교육운영비","budget":10000000,"spent":0}],"items":[]},{"id":7,"base":5000000,"cat":1,"name":"성인학습자용 AI 전환 교육","budget":5000000,"spent":1895600,"rows":[{"row":10,"acct":"기타교육운영비","budget":5000000,"spent":1895600}],"items":[{"d":"2026-10-06","t":"성인학습자용 AI전환 교육 다과비","a":68000,"acct":"기타교육운영비","row":10},{"d":"2026-10-22","t":"성인학습자용 AI전환 교육 다과비","a":288000,"acct":"기타교육운영비","row":10},{"d":"2026-11-03","t":"성인학습자용 AI전환 교육 강사료","a":1500000,"acct":"기타교육운영비","row":10},{"d":"2026-11-04","t":"성인학습자용 AI전환 교육 성인학습자 AI 활용교육 현수막 제작비","a":39600,"acct":"기타교육운영비","row":10}]},{"id":8,"base":5000000,"cat":1,"name":"외국인 친화 AI 기초 교육","budget":5000000,"spent":1991600,"rows":[{"row":11,"acct":"기타교육운영비","budget":5000000,"spent":1991600}],"items":[{"d":"2026-10-21","t":"외국인 친화 AI기초 교육 식비","a":165000,"acct":"기타교육운영비","row":11},{"d":"2026-10-21","t":"외국인 친화 AI기초 교육 식비","a":165000,"acct":"기타교육운영비","row":11},{"d":"2026-10-21","t":"외국인 친화 AI기초 교육 식비","a":154000,"acct":"기타교육운영비","row":11},{"d":"2026-10-21","t":"외국인 친화 AI기초 교육 식비","a":154000,"acct":"기타교육운영비","row":11},{"d":"2026-10-21","t":"외국인 친화 AI기초 교육 식비","a":154000,"acct":"기타교육운영비","row":11},{"d":"2026-11-05","t":"외국인 친화 AI기초 교육 식비","a":200000,"acct":"기타교육운영비","row":11},{"d":"2026-11-10","t":"외국인 친화 AI기초 교육 강사료","a":960000,"acct":"기타교육운영비","row":11},{"d":"2026-11-10","t":"외국인 친화 AI기초 교육 외국인 친화형 AI 특강 현수막 제작비","a":39600,"acct":"기타교육운영비","row":11}]},{"id":9,"base":5500000,"cat":1,"name":"AI 데이터 분석 실습","budget":5500000,"spent":1940000,"rows":[{"row":12,"acct":"기타교육운영비","budget":5500000,"spent":1940000}],"items":[{"d":"2026-09-17","t":"AI 데이터 분석 실습 식대","a":400000,"acct":"기타교육운영비","row":12},{"d":"2026-09-17","t":"AI 데이터 분석 실습 식대","a":340000,"acct":"기타교육운영비","row":12},{"d":"2026-09-29","t":"AI 데이터 분석 실습 강사료","a":1200000,"acct":"기타교육운영비","row":12}]},{"id":10,"base":25000000,"cat":1,"name":"전공 AI 융합 캡스톤 프로젝트 운영","budget":25000000,"spent":3177038,"rows":[{"row":13,"acct":"기타교육운영비","budget":25000000,"spent":3177038}],"items":[{"d":"2026-10-23","t":"전공 AI 융합 프로젝트 운영 회의비","a":110000,"acct":"기타교육운영비","row":13},{"d":"2026-10-30","t":"전공 AI 융합 캡스톤 프로젝트 운영 회의비","a":120000,"acct":"기타교육운영비","row":13},{"d":"2026-10-31","t":"전공 AI 융합 캡스톤 프로젝트 운영 회의비","a":239000,"acct":"기타교육운영비","row":13},{"d":"2026-11-06","t":"전공 AI 융합 캡스톤 프로젝트 운영 소모품 구입","a":300000,"acct":"기타교육운영비","row":13},{"d":"2026-10-21","t":"전공 AI 융합 프로젝트 캡스톤 회의비","a":101900,"acct":"기타교육운영비","row":13},{"d":"2026-10-23","t":"전공 AI 융합 프로젝트 캡스톤 구독료","a":38965,"acct":"기타교육운영비","row":13},{"d":"2026-10-23","t":"전공 AI 융합 프로젝트 캡스톤 구독료","a":163367,"acct":"기타교육운영비","row":13},{"d":"2026-10-23","t":"전공 AI 융합 프로젝트 캡스톤 구독료","a":29834,"acct":"기타교육운영비","row":13},{"d":"2026-10-24","t":"전공 AI 융합 프로젝트 캡스톤 재료구입","a":234000,"acct":"기타교육운영비","row":13},{"d":"2026-10-24","t":"전공 AI 융합 프로젝트 캡스톤 재료구입","a":156000,"acct":"기타교육운영비","row":13},{"d":"2026-10-24","t":"전공 AI 융합 프로젝트 캡스톤 재료구입","a":274000,"acct":"기타교육운영비","row":13},{"d":"2026-10-24","t":"전공 AI 융합 프로젝트 캡스톤 재료구입","a":824000,"acct":"기타교육운영비","row":13},{"d":"2026-10-30","t":"전공 AI 융합 프로젝트 캡스톤 AI 도구 이용료","a":163081,"acct":"기타교육운영비","row":13},{"d":"2026-10-30","t":"전공 AI 융합 프로젝트 캡스톤 AI 도구 이용료","a":202891,"acct":"기타교육운영비","row":13},{"d":"2026-11-10","t":"전공 AI 융합 캡스톤 프로젝트 운영 회의비","a":100000,"acct":"기타교육운영비","row":13},{"d":"2026-11-18","t":"전공 AI 융합 캡스톤 프로젝트 운영 회의비","a":120000,"acct":"기타교육운영비","row":13}]},{"id":11,"base":2000000,"cat":1,"name":"산업체 연계 AI 프로젝트 교육","budget":2000000,"spent":0,"rows":[{"row":14,"acct":"기타교육운영비","budget":2000000,"spent":0}],"items":[]},{"id":12,"base":12000000,"cat":1,"name":"바이브코딩 전문가 교육","budget":12000000,"spent":4335200,"rows":[{"row":15,"acct":"기타교육운영비","budget":12000000,"spent":4335200}],"items":[{"d":"2026-09-29","t":"바이브코딩 전문가 교육 회의비","a":803000,"acct":"기타교육운영비","row":15},{"d":"2026-09-29","t":"바이브코딩 전문가 교육 회의비","a":260000,"acct":"기타교육운영비","row":15},{"d":"2026-10-21","t":"바이브코딩 전문가 교육 회의비","a":454800,"acct":"기타교육운영비","row":15},{"d":"2026-10-21","t":"바이브코딩 전문가 교육 회의비","a":433400,"acct":"기타교육운영비","row":15},{"d":"2026-10-21","t":"바이브코딩 전문가 교육 회의비","a":373300,"acct":"기타교육운영비","row":15},{"d":"2026-10-21","t":"바이브코딩 전문가 교육 회의비","a":367400,"acct":"기타교육운영비","row":15},{"d":"2026-10-21","t":"바이브코딩 전문가 교육 회의비","a":258400,"acct":"기타교육운영비","row":15},{"d":"2026-10-21","t":"바이브코딩 전문가 교육 회의비","a":252000,"acct":"기타교육운영비","row":15},{"d":"2026-10-21","t":"바이브코딩 전문가 교육 회의비","a":203600,"acct":"기타교육운영비","row":15},{"d":"2026-10-21","t":"바이브코딩 전문가 교육 회의비","a":155500,"acct":"기타교육운영비","row":15},{"d":"2026-10-21","t":"바이브코딩 전문가 교육 회의비","a":121600,"acct":"기타교육운영비","row":15},{"d":"2026-11-09","t":"바이브코딩 전문가 교육 식비","a":279700,"acct":"기타교육운영비","row":15},{"d":"2026-11-09","t":"바이브코딩 전문가 교육 식비","a":372500,"acct":"기타교육운영비","row":15}]},{"id":13,"base":10000000,"cat":1,"name":"실전 바이브코딩 개발자 교육","budget":10000000,"spent":10000000,"rows":[{"row":16,"acct":"기타교육운영비","budget":10000000,"spent":10000000}],"items":[{"d":"2026-11-09","t":"해커톤 용역비 18,200,000 중 실전 바이브코딩 개발자 교육분","a":10000000,"acct":"기타교육운영비","row":16}]},{"id":14,"base":3500000,"cat":1,"name":"전공 관련 AI 업무자동화 설계 교육","budget":3500000,"spent":0,"rows":[{"row":17,"acct":"기타교육운영비","budget":3500000,"spent":0}],"items":[]},{"id":15,"base":15000000,"cat":1,"name":"바이브코딩 경진대회","budget":15000000,"spent":15000000,"rows":[{"row":18,"acct":"기타교육운영비","budget":15000000,"spent":15000000}],"items":[{"d":"2026-11-09","t":"해커톤 용역비 18,200,000 중 바이브코딩 경진대회분","a":8200000,"acct":"기타교육운영비","row":18},{"d":"2026-11-16","t":"바이브코딩 경진대회 시상금","a":6800000,"acct":"기타교육운영비","row":18}]},{"id":16,"base":3500000,"cat":1,"name":"AI 기반 진단평가","budget":1000000,"spent":0,"rows":[{"row":19,"acct":"기타교육운영비","budget":1000000,"spent":0}],"items":[]},{"id":17,"base":3500000,"cat":1,"name":"AI 기반 교과목 명세서","budget":0,"spent":0,"rows":[{"row":20,"acct":"기타교육운영비","budget":0,"spent":0}],"items":[]},{"id":18,"base":3500000,"cat":1,"name":"AI 기반 강의계획서","budget":0,"spent":0,"rows":[{"row":21,"acct":"기타교육운영비","budget":0,"spent":0}],"items":[]},{"id":19,"base":3500000,"cat":1,"name":"AI 기반 평가계획서","budget":0,"spent":0,"rows":[{"row":22,"acct":"기타교육운영비","budget":0,"spent":0}],"items":[]},{"id":20,"base":3000000,"cat":1,"name":"AI 형성평가 자동출제","budget":3000000,"spent":0,"rows":[{"row":23,"acct":"기타교육운영비","budget":3000000,"spent":0}],"items":[]},{"id":21,"base":3000000,"cat":1,"name":"AI 맞춤형 향상 교육 시스템 개발","budget":3000000,"spent":0,"rows":[{"row":24,"acct":"기타교육운영비","budget":3000000,"spent":0}],"items":[]},{"id":22,"base":2000000,"cat":1,"name":"문제은행 자동 구축","budget":2000000,"spent":0,"rows":[{"row":25,"acct":"기타교육운영비","budget":2000000,"spent":0}],"items":[]},{"id":23,"base":2000000,"cat":1,"name":"AI 문항 자가검증","budget":2000000,"spent":0,"rows":[{"row":26,"acct":"기타교육운영비","budget":2000000,"spent":0}],"items":[]},{"id":24,"base":1000000,"cat":1,"name":"AI 총괄평가 자동분석","budget":1000000,"spent":0,"rows":[{"row":27,"acct":"기타교육운영비","budget":1000000,"spent":0}],"items":[]},{"id":25,"base":1000000,"cat":1,"name":"교과목 운영성과 자동검증","budget":1000000,"spent":0,"rows":[{"row":28,"acct":"기타교육운영비","budget":1000000,"spent":0}],"items":[]},{"id":26,"base":20000000,"cat":1,"name":"디지털배지 자동발급","budget":20000000,"spent":20000000,"rows":[{"row":29,"acct":"기타교육운영비","budget":20000000,"spent":20000000}],"items":[{"d":"2026-09-30","t":"디지털배지 자동발급 비용","a":20000000,"acct":"기타교육운영비","row":29}]},{"id":27,"base":3000000,"cat":1,"name":"AI 교과목 지침서","budget":1000000,"spent":0,"rows":[{"row":30,"acct":"기타교육운영비","budget":1000000,"spent":0}],"items":[]},{"id":28,"base":3000000,"cat":1,"name":"생성형 AI 활용 매뉴얼 III부 개발","budget":3000000,"spent":66000,"rows":[{"row":31,"acct":"기타교육운영비","budget":3000000,"spent":66000}],"items":[{"d":"2026-10-26","t":"생성형 AI 활용 매뉴얼 III부 개발 회의비","a":66000,"acct":"기타교육운영비","row":31}]},{"id":29,"base":2000000,"cat":1,"name":"전공교과 콘텐츠 제작 AI 활용 가이드 개발","budget":2000000,"spent":0,"rows":[{"row":32,"acct":"기타교육운영비","budget":2000000,"spent":0}],"items":[]},{"id":30,"base":5000000,"cat":1,"name":"AI 학습도우미 챗봇","budget":5000000,"spent":0,"rows":[{"row":33,"acct":"기타교육운영비","budget":5000000,"spent":0}],"items":[]},{"id":31,"base":2000000,"cat":1,"name":"VR기반 평가결과 AI 분석 활용 시스템","budget":2000000,"spent":0,"rows":[{"row":34,"acct":"기타교육운영비","budget":2000000,"spent":0}],"items":[]},{"id":32,"base":17000000,"cat":1,"name":"AI 기반 학습자 분석 대시보드","budget":0,"spent":0,"rows":[{"row":35,"acct":"기타교육운영비","budget":0,"spent":0}],"items":[]},{"id":33,"base":3000000,"cat":1,"name":"AI 학생 상담 시스템","budget":1000000,"spent":0,"rows":[{"row":36,"acct":"기타교육운영비","budget":1000000,"spent":0}],"items":[]},{"id":34,"base":3000000,"cat":1,"name":"위기학생 AI 조기경보시스템","budget":1000000,"spent":0,"rows":[{"row":37,"acct":"기타교육운영비","budget":1000000,"spent":0}],"items":[]},{"id":35,"base":3000000,"cat":1,"name":"AI 활용 평가 루브릭 개발","budget":1500000,"spent":0,"rows":[{"row":38,"acct":"기타교육운영비","budget":1500000,"spent":0}],"items":[]},{"id":36,"base":10000000,"cat":1,"name":"DX 전환 문제은행 구축 및 평가시스템 교육","budget":10000000,"spent":0,"rows":[{"row":39,"acct":"기타교육운영비","budget":10000000,"spent":0}],"items":[]},{"id":37,"base":5000000,"cat":1,"name":"AI 필수역량 향상 기초교육","budget":5000000,"spent":0,"rows":[{"row":40,"acct":"기타교육운영비","budget":5000000,"spent":0}],"items":[]},{"id":38,"base":20000000,"cat":1,"name":"AI 교과목 운영 교육","budget":20000000,"spent":0,"rows":[{"row":41,"acct":"기타교육운영비","budget":20000000,"spent":0}],"items":[]},{"id":39,"base":10000000,"cat":1,"name":"AI 책임교수 양성 교육","budget":10000000,"spent":1782040,"rows":[{"row":42,"acct":"기타교육운영비","budget":10000000,"spent":1782040}],"items":[{"d":"2026-08-24","t":"AI 책임교수 양성교육 다과비, 식비","a":711700,"acct":"기타교육운영비","row":42},{"d":"2026-08-24","t":"AI 책임교수 양성교육 다과비, 식비","a":269740,"acct":"기타교육운영비","row":42},{"d":"2026-09-28","t":"AI 책임교수 양성교육 식비","a":533600,"acct":"기타교육운영비","row":42},{"d":"2026-10-12","t":"AI 책임교수 양성교육 식비","a":267000,"acct":"기타교육운영비","row":42}]},{"id":40,"base":5000000,"cat":1,"name":"교육행정 AI 설계 교육","budget":5000000,"spent":0,"rows":[{"row":43,"acct":"기타교육운영비","budget":5000000,"spent":0}],"items":[]},{"id":41,"base":30000000,"cat":1,"name":"AI 외부 연수 지원","budget":30000000,"spent":15651400,"rows":[{"row":44,"acct":"기타교육운영비","budget":30000000,"spent":15651400}],"items":[{"d":"2026-09-14","t":"AI 외부 연수 지원 연수비, 출장비","a":1440000,"acct":"기타교육운영비","row":44},{"d":"2026-09-14","t":"AI 외부 연수 지원 연수비, 출장비","a":173800,"acct":"기타교육운영비","row":44},{"d":"2026-09-14","t":"AI 외부 연수 지원 연수비, 출장비","a":168800,"acct":"기타교육운영비","row":44},{"d":"2026-09-14","t":"AI 외부 연수 지원 연수비, 출장비","a":168800,"acct":"기타교육운영비","row":44},{"d":"2026-11-03","t":"AI 외부 연수 지원 참가비 납부","a":13700000,"acct":"기타교육운영비","row":44}]},{"id":42,"base":5000000,"cat":1,"name":"AI 교수학습법 전문교수 양성 교육","budget":5000000,"spent":0,"rows":[{"row":45,"acct":"기타교육운영비","budget":5000000,"spent":0}],"items":[]},{"id":43,"base":10200000,"cat":1,"name":"AI 마스터 교수 양성 교육","budget":10000000,"spent":5570100,"rows":[{"row":46,"acct":"기타교육운영비","budget":10000000,"spent":5570100}],"items":[{"d":"2026-08-11","t":"AI 마스터 교수 양성교육 식비","a":330000,"acct":"기타교육운영비","row":46},{"d":"2026-08-11","t":"AI 마스터 교수 양성교육 식비","a":306500,"acct":"기타교육운영비","row":46},{"d":"2026-08-14","t":"AI 마스터 교수 양성교육 강사료","a":1000000,"acct":"기타교육운영비","row":46},{"d":"2026-08-20","t":"AI 마스터교수 연수에 따른 교육비","a":3454000,"acct":"기타교육운영비","row":46},{"d":"2026-08-20","t":"AI 마스터교수 연수에 따른 현수막 제작","a":39600,"acct":"기타교육운영비","row":46},{"d":"2026-09-03","t":"AI 마스터 교수 양성교육 출장비","a":440000,"acct":"기타교육운영비","row":46}]},{"id":44,"base":8800000,"cat":1,"name":"AI 마스터 직원 양성 교육","budget":8800000,"spent":0,"rows":[{"row":47,"acct":"기타교육운영비","budget":8800000,"spent":0}],"items":[]},{"id":45,"base":6000000,"cat":1,"name":"DIT AI 3-LEVEL 인증 시스템","budget":6000000,"spent":190964,"rows":[{"row":48,"acct":"기타교육운영비","budget":6000000,"spent":190964}],"items":[{"d":"2026-11-12","t":"DIT AI 3-LEVEL 인증 시스템 AI 구독료","a":190964,"acct":"기타교육운영비","row":48}]},{"id":46,"base":7000000,"cat":1,"name":"재직자 DX 교육","budget":31500000,"spent":7278250,"rows":[{"row":49,"acct":"기타교육운영비","budget":31500000,"spent":7278250}],"items":[{"d":"2026-11-10","t":"재직자 DX 교육 다과구입비","a":97500,"acct":"기타교육운영비","row":49},{"d":"2026-11-13","t":"재직자 DX 교육 재직자 DX 교육용 다과 구입","a":2112550,"acct":"기타교육운영비","row":49},{"d":"2026-10-27","t":"재직자 DX 교육 식대","a":326500,"acct":"기타교육운영비","row":49},{"d":"2026-11-14","t":"재직자 DX 교육 식비","a":496200,"acct":"기타교육운영비","row":49},{"d":"2026-11-14","t":"재직자 DX 교육 식비","a":361600,"acct":"기타교육운영비","row":49},{"d":"2026-11-14","t":"재직자 DX 교육 식비","a":283900,"acct":"기타교육운영비","row":49},{"d":"2026-11-26","t":"재직자 DX 교육 특강료","a":3600000,"acct":"기타교육운영비","row":49}]},{"id":47,"base":7000000,"cat":1,"name":"지역 주민 대상 AI 리터러시 확산 프로그램","budget":7000000,"spent":3651200,"rows":[{"row":50,"acct":"기타교육운영비","budget":7000000,"spent":3651200}],"items":[{"d":"2026-10-28","t":"지역 주민 대상 AI 리터러시 확산 프로그램 식비, 다과비","a":60000,"acct":"기타교육운영비","row":50},{"d":"2026-10-28","t":"지역 주민 대상 AI 리터러시 확산 프로그램 식비, 다과비","a":19600,"acct":"기타교육운영비","row":50},{"d":"2026-10-29","t":"지역 주민 대상 AI 리터러시 확산 프로그램 회의비","a":241800,"acct":"기타교육운영비","row":50},{"d":"2026-11-03","t":"지역 주민 대상 AI리터러시 확산 프로그램 학생 활동비","a":132000,"acct":"기타교육운영비","row":50},{"d":"2026-11-11","t":"지역 주민 대상 AI 리터러시 확산 프로그램 특강료","a":3000000,"acct":"기타교육운영비","row":50},{"d":"2026-11-23","t":"지역 주민 대상 AI 리터러시 확산 프로그램 식비","a":197800,"acct":"기타교육운영비","row":50}]},{"id":48,"base":5000000,"cat":1,"name":"바이브코딩과정","budget":5000000,"spent":1509800,"rows":[{"row":51,"acct":"기타교육운영비","budget":5000000,"spent":1509800}],"items":[{"d":"2026-11-13","t":"바이브코딩 과정 식비","a":446000,"acct":"기타교육운영비","row":51},{"d":"2026-11-13","t":"바이브코딩 과정 식비","a":463800,"acct":"기타교육운영비","row":51},{"d":"2026-11-26","t":"바이브코딩 과정 특강료","a":600000,"acct":"기타교육운영비","row":51}]},{"id":49,"base":2000000,"cat":1,"name":"AI-Workflow 전환 교육","budget":2200000,"spent":2139400,"rows":[{"row":52,"acct":"기타교육운영비","budget":2200000,"spent":2139400}],"items":[{"d":"2026-11-20","t":"AI-Workflow 전환 교육 식비","a":448700,"acct":"기타교육운영비","row":52},{"d":"2026-11-20","t":"AI-Workflow 전환 교육 식비","a":490700,"acct":"기타교육운영비","row":52},{"d":"2026-11-26","t":"AI-Workflow 전환 교육 특강료","a":1200000,"acct":"기타교육운영비","row":52}]},{"id":50,"base":5000000,"cat":1,"name":"애로기술(AI)지도","budget":5000000,"spent":0,"rows":[{"row":53,"acct":"기타교육운영비","budget":5000000,"spent":0}],"items":[]},{"id":51,"base":2000000,"cat":1,"name":"AI 주문식 교육","budget":2000000,"spent":0,"rows":[{"row":54,"acct":"기타교육운영비","budget":2000000,"spent":0}],"items":[]},{"id":52,"base":2000000,"cat":1,"name":"업무용 에이전트 개발 과정","budget":2000000,"spent":0,"rows":[{"row":55,"acct":"기타교육운영비","budget":2000000,"spent":0}],"items":[]},{"id":53,"base":2000000,"cat":1,"name":"재직자 AI 전문가 인증 과정","budget":2000000,"spent":49500,"rows":[{"row":56,"acct":"기타교육운영비","budget":2000000,"spent":49500}],"items":[{"d":"2026-11-26","t":"재직자 AI 전문가 인증 과정 현수막 제작비","a":49500,"acct":"기타교육운영비","row":56}]},{"id":54,"base":3000000,"cat":1,"name":"AI·DX 교원 산업체 현장연수","budget":3000000,"spent":0,"rows":[{"row":57,"acct":"기타교육운영비","budget":3000000,"spent":0}],"items":[]},{"id":55,"base":2000000,"cat":1,"name":"지산학연 협력 거버넌스 구축","budget":2000000,"spent":0,"rows":[{"row":58,"acct":"기타교육운영비","budget":2000000,"spent":0}],"items":[]},{"id":56,"base":2000000,"cat":1,"name":"기업 AI 고성능 로컬 인프라(H/W) 구축","budget":2000000,"spent":0,"rows":[{"row":59,"acct":"기타교육운영비","budget":2000000,"spent":0}],"items":[]},{"id":57,"base":45000000,"cat":1,"name":"AI 산학 공동연구(기업 맞춤형 AI 자동화 개발·컨설팅)","budget":45000000,"spent":0,"rows":[{"row":60,"acct":"기타교육운영비","budget":45000000,"spent":0}],"items":[]},{"id":58,"base":7500000,"cat":2,"name":"AI 허브를 위한 환경구축","budget":43000000,"spent":17696000,"rows":[{"row":62,"acct":"기타유형자산","budget":6000000,"spent":1100000},{"row":63,"acct":"집기비품","budget":4000000,"spent":2730000},{"row":64,"acct":"기타교육운영비","budget":14000000,"spent":10747000},{"row":65,"acct":"기계기구","budget":19000000,"spent":3119000}],"items":[{"d":"2026-08-31","t":"구축 공사비(통신공사)","a":1100000,"acct":"기타유형자산","row":62},{"d":"2026-09-01","t":"사무실 구축에 따른 집기비품(블라인드) 구입 및 설치","a":1200000,"acct":"집기비품","row":63},{"d":"2026-10-15","t":"사무실 집기비품(플로터 스탠드) 구입비","a":270000,"acct":"집기비품","row":63},{"d":"2026-11-10","t":"사무실 비품(사무용 캐비닛) 구입비","a":1260000,"acct":"집기비품","row":63},{"d":"2026-08-31","t":"사무실 구축에 따른 기계기구(VR장비) 이전 설치","a":10010000,"acct":"기타교육운영비","row":64},{"d":"2026-08-31","t":"사무실 환경 구축에 따른 시트지 교체","a":297000,"acct":"기타교육운영비","row":64},{"d":"2026-09-07","t":"사무실 구축(페인트)","a":440000,"acct":"기타교육운영비","row":64},{"d":"2026-10-08","t":"사무실 기계기구(플로터) 구입비","a":1400000,"acct":"기계기구","row":65},{"d":"2026-11-09","t":"사무용 노트북 구입비","a":1719000,"acct":"기계기구","row":65}]},{"id":59,"base":28000000,"cat":2,"name":"지능형 학습 환경구축","budget":28000000,"spent":27792100,"rows":[{"row":66,"acct":"기타유형자산","budget":26860000,"spent":26684100},{"row":67,"acct":"기타교육운영비","budget":140000,"spent":140000},{"row":68,"acct":"집기비품","budget":1000000,"spent":968000}],"items":[{"d":"2026-08-12","t":"구축 공사비(전기공사)","a":6130000,"acct":"기타유형자산","row":66},{"d":"2026-08-12","t":"구축공사비","a":1471800,"acct":"기타유형자산","row":66},{"d":"2026-08-13","t":"구축 공사비(실내공사)","a":17000000,"acct":"기타유형자산","row":66},{"d":"2026-08-14","t":"구축 공사비(방수공사)","a":2082300,"acct":"기타유형자산","row":66},{"d":"2026-09-01","t":"사무실 비품 구입비","a":140000,"acct":"기타교육운영비","row":67},{"d":"2026-08-20","t":"실습실 집기비품(블라인드) 구입","a":968000,"acct":"집기비품","row":68}]},{"id":60,"base":60000000,"cat":3,"name":"토큰 방식 계정 보급","budget":60000000,"spent":16617823,"rows":[{"row":61,"acct":"기타교육운영비","budget":60000000,"spent":16617823}],"items":[{"d":"2026-07-16","t":"구성원 AI 툴 구독 지원비","a":3761909,"acct":"기타교육운영비","row":61},{"d":"2026-08-19","t":"AI 도구 지원 8월분 구독료","a":2499892,"acct":"기타교육운영비","row":61},{"d":"2026-09-15","t":"교육용 AI 계정 월 정액료","a":1211403,"acct":"기타교육운영비","row":61},{"d":"2026-09-20","t":"AI 도구 지원 구독료","a":2628545,"acct":"기타교육운영비","row":61},{"d":"2026-10-15","t":"마스터 교직원 AI 도구 지원 10월분 구독료","a":1168892,"acct":"기타교육운영비","row":61},{"d":"2026-10-19","t":"마스터 교직원 AI 도구 지원 10월분 구독료","a":2551467,"acct":"기타교육운영비","row":61},{"d":"2026-10-27","t":"DIT 바이브코딩 해커톤 교육용 AI계정 추가구입","a":2795715,"acct":"기타교육운영비","row":61}]},{"id":61,"base":55000000,"cat":3,"name":"AR/VR 활용 교과목 운영","budget":35000000,"spent":0,"rows":[{"row":69,"acct":"기타교육운영비","budget":35000000,"spent":0}],"items":[]},{"id":62,"base":75500000,"cat":3,"name":"AI 메인 슈퍼컴퓨터 확보","budget":70000000,"spent":69197360,"rows":[{"row":70,"acct":"기계기구","budget":66000000,"spent":65592000},{"row":71,"acct":"집기비품","budget":4000000,"spent":3605360}],"items":[{"d":"2026-08-26","t":"기계기구(교육센터 구축) 구입","a":65592000,"acct":"기계기구","row":70},{"d":"2026-09-07","t":"교육센터 실습용 의자 구입","a":1760000,"acct":"집기비품","row":71},{"d":"2026-09-07","t":"교육센터 실습용 의자 구입","a":9500,"acct":"집기비품","row":71},{"d":"2026-09-10","t":"교육센터 집기비품(컴퓨터 테이블) 구입","a":1826000,"acct":"집기비품","row":71},{"d":"2026-09-10","t":"교육센터 집기비품(컴퓨터 테이블) 구입","a":9860,"acct":"집기비품","row":71}]},{"id":63,"base":117000000,"cat":3,"name":"로컬 LLM 기반 코딩 환경 구축","budget":120000000,"spent":28003660,"rows":[{"row":72,"acct":"기계기구","budget":105000000,"spent":21926260},{"row":73,"acct":"집기비품","budget":15000000,"spent":6077400}],"items":[{"d":"2026-08-24","t":"실습실 기자재(티비) 구입비","a":8200000,"acct":"기계기구","row":72},{"d":"2026-09-01","t":"사무실 기계기구(복합기) 구입비","a":3180000,"acct":"기계기구","row":72},{"d":"2026-09-01","t":"사무실 기계기구(냉장고) 구입비","a":379660,"acct":"기계기구","row":72},{"d":"2026-09-07","t":"사무실 기계기구(데스크탑) 구입비","a":4983000,"acct":"기계기구","row":72},{"d":"2026-09-07","t":"사무실 기계기구(모니터) 구입비","a":1260000,"acct":"기계기구","row":72},{"d":"2026-09-07","t":"사무실 기계기구(데스크탑) 구입비","a":26900,"acct":"기계기구","row":72},{"d":"2026-09-07","t":"사무실 기계기구(모니터) 구입비","a":6800,"acct":"기계기구","row":72},{"d":"2026-11-18","t":"실습실 네트워크 스위치 구입","a":3850000,"acct":"기계기구","row":72},{"d":"2026-11-18","t":"11월 사무실 정수기 렌탈비","a":39900,"acct":"기계기구","row":72},{"d":"2026-08-24","t":"사무실 가구 구입비","a":6077400,"acct":"집기비품","row":73}]},{"id":64,"base":26000000,"cat":3,"name":"DIT IAAS 구축","budget":26000000,"spent":0,"rows":[{"row":74,"acct":"기계기구","budget":26000000,"spent":0}],"items":[]},{"id":65,"base":50000000,"cat":4,"name":"성과공유회, 홍보물품 구입 등","budget":50000000,"spent":13635400,"rows":[{"row":75,"acct":"집기비품","budget":1000000,"spent":0},{"row":76,"acct":"기타교육운영비","budget":40000000,"spent":12585400},{"row":77,"acct":"기계기구","budget":9000000,"spent":1050000}],"items":[{"d":"2026-07-14","t":"회의비","a":79000,"acct":"기타교육운영비","row":76},{"d":"2026-07-14","t":"회의비","a":23800,"acct":"기타교육운영비","row":76},{"d":"2026-07-16","t":"회의비","a":128600,"acct":"기타교육운영비","row":76},{"d":"2026-07-21","t":"회의비","a":65000,"acct":"기타교육운영비","row":76},{"d":"2026-07-23","t":"화상회의 도구 도입비","a":34653,"acct":"기타교육운영비","row":76},{"d":"2026-07-24","t":"회의비","a":22200,"acct":"기타교육운영비","row":76},{"d":"2026-08-04","t":"회의비","a":49500,"acct":"기타교육운영비","row":76},{"d":"2026-08-05","t":"출장비","a":517600,"acct":"기타교육운영비","row":76},{"d":"2026-08-06","t":"회의비","a":26500,"acct":"기타교육운영비","row":76},{"d":"2026-08-07","t":"회의비","a":112600,"acct":"기타교육운영비","row":76},{"d":"2026-08-12","t":"회의비","a":22800,"acct":"기타교육운영비","row":76},{"d":"2026-08-18","t":"회의비","a":138400,"acct":"기타교육운영비","row":76},{"d":"2026-08-22","t":"화상회의 도구 구독료","a":34847,"acct":"기타교육운영비","row":76},{"d":"2026-08-25","t":"사무실 소모품 구입비","a":1135800,"acct":"기타교육운영비","row":76},{"d":"2026-08-28","t":"회의비","a":17800,"acct":"기타교육운영비","row":76},{"d":"2026-08-31","t":"회의비","a":202400,"acct":"기타교육운영비","row":76},{"d":"2026-09-02","t":"회의비","a":36900,"acct":"기타교육운영비","row":76},{"d":"2026-09-04","t":"소상공인시장진흥공단 부산지역본부 업무협약 회의비","a":45400,"acct":"기타교육운영비","row":76},{"d":"2026-09-07","t":"사무실 및 실습실 소모품 구입비","a":304500,"acct":"기타교육운영비","row":76},{"d":"2026-09-09","t":"업무용 명함 구입","a":174600,"acct":"기타교육운영비","row":76},{"d":"2026-09-09","t":"회의비","a":42800,"acct":"기타교육운영비","row":76},{"d":"2026-09-10","t":"이노비즈 협회 업무협약 체결식 회의식대","a":1500000,"acct":"기타교육운영비","row":76},{"d":"2026-09-10","t":"수정사업계획서 제본료","a":803000,"acct":"기타교육운영비","row":76},{"d":"2026-09-11","t":"회의비","a":28900,"acct":"기타교육운영비","row":76},{"d":"2026-09-14","t":"회의비","a":330000,"acct":"기타교육운영비","row":76},{"d":"2026-09-16","t":"회의비","a":25400,"acct":"기타교육운영비","row":76},{"d":"2026-09-18","t":"회의비","a":17900,"acct":"기타교육운영비","row":76},{"d":"2026-09-23","t":"회의비","a":41900,"acct":"기타교육운영비","row":76},{"d":"2026-09-30","t":"회의비","a":104000,"acct":"기타교육운영비","row":76},{"d":"2026-09-30","t":"회의비","a":31700,"acct":"기타교육운영비","row":76},{"d":"2026-10-01","t":"회의비","a":300000,"acct":"기타교육운영비","row":76},{"d":"2026-10-02","t":"회의비","a":38000,"acct":"기타교육운영비","row":76},{"d":"2026-10-07","t":"회의비","a":37600,"acct":"기타교육운영비","row":76},{"d":"2026-10-14","t":"회의비","a":34300,"acct":"기타교육운영비","row":76},{"d":"2026-10-19","t":"사무실 소모품 구입비","a":650000,"acct":"기타교육운영비","row":76},{"d":"2026-10-21","t":"회의비","a":39000,"acct":"기타교육운영비","row":76},{"d":"2026-10-28","t":"회의비","a":91800,"acct":"기타교육운영비","row":76},{"d":"2026-11-02","t":"교원 대상 AI특강 강사료","a":1000000,"acct":"기타교육운영비","row":76},{"d":"2026-11-02","t":"교원 대상 AI 특강 다과비","a":800000,"acct":"기타교육운영비","row":76},{"d":"2026-11-04","t":"회의비","a":67100,"acct":"기타교육운영비","row":76},{"d":"2026-11-09","t":"업무용 명함 구입","a":19600,"acct":"기타교육운영비","row":76},{"d":"2026-11-11","t":"회의비","a":101900,"acct":"기타교육운영비","row":76},{"d":"2026-11-12","t":"회의비","a":68200,"acct":"기타교육운영비","row":76},{"d":"2026-11-17","t":"기념품 구매(핸드크림 외 1종)","a":3042600,"acct":"기타교육운영비","row":76},{"d":"2026-11-18","t":"분과위원회 실무자 워크숍 출장비","a":80000,"acct":"기타교육운영비","row":76},{"d":"2026-11-18","t":"분과위원회 실무자 워크숍 출장비","a":80000,"acct":"기타교육운영비","row":76},{"d":"2026-11-18","t":"회의비","a":36800,"acct":"기타교육운영비","row":76},{"d":"2026-10-19","t":"사무실 기계기구(이동식 앰프) 구입비","a":1050000,"acct":"기계기구","row":77}]},{"id":66,"base":50000000,"cat":5,"name":"간접비(6% 이내)","budget":50000000,"spent":10214500,"rows":[{"row":81,"acct":"간접비","budget":50000000,"spent":10214500}],"items":[{"d":"","t":"간접비 집행 (예산표 기준, 상세 내역 없음)","a":10214500,"acct":"간접비","row":81}]}]};
+DATA.lines = DATA.lines.filter(l => l.cat !== 5); // 간접비는 엑셀에서만 관리, 대시보드 제외(총 9.5억)
+const CATS = ['인건비','교육·연구 프로그램 개발·운영비','교육·연구 환경개선비','실험·실습장비 및 기자재 구입·운영비','그 밖의 사업운영경비','간접비'];
+const KEY = 'aid-budget-demo-plans-v1';
+const fmt = n => (n<0?'−':'') + Math.abs(Math.round(n)).toLocaleString('ko-KR');
+const esc = s => String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let plans = {};
+try { plans = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch(e) { plans = {}; }
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(plans)); } catch(e) {} };
+const planOwn = k => (plans[k]||[]).reduce((a,p)=>a+(+p.a||0),0);
+const planSum = id => { const l=DATA.lines.find(x=>x.id===id); return planOwn(String(id)) + (l&&l.rows.length>1 ? l.rows.reduce((a,r)=>a+planOwn(id+':'+r.row),0) : 0); };
+const open = new Set();
+const openSub = new Set();
+document.getElementById('asof').textContent = DATA.asof;
+
+function render(){
+  const q = document.getElementById('q').value.trim();
+  const L = DATA.lines;
+  const T = {base:0,budget:0,spent:0,plan:0};
+  L.forEach(l=>{T.base+=l.base;T.budget+=l.budget;T.spent+=l.spent;T.plan+=planSum(l.id)});
+  const remain = T.budget-T.spent-T.plan;
+  document.getElementById('cards').innerHTML = [
+    ['예산', fmt(T.budget), '', 'var(--blue)','var(--accent-bg)'],
+    ['집행완료 · 집행률 '+(T.spent/T.budget*100).toFixed(1)+'%', fmt(T.spent), '', 'var(--green)','#f0fdf4'],
+    ['집행 예정 · 예상 집행률 '+((T.spent+T.plan)/T.budget*100).toFixed(1)+'%', fmt(T.plan), '', 'var(--orange)','#fffbeb'],
+    ['잔액', fmt(remain), '실잔액 '+fmt(T.budget-T.spent), remain<0?'var(--red)':'var(--teal)',remain<0?'#fef2f2':'#f0fdfa']
+  ].map(c=>`<div class="card" style="--c:${c[3]};--cbg:${c[4]}"><div class="k">${c[0]}</div><div class="v">${c[1]}</div><div class="sm">${c[2]}</div></div>`).join('');
+  const p1=T.spent/T.budget*100, p2=Math.max(0,T.plan/T.budget*100);
+  document.getElementById('bar').innerHTML = `<i style="width:${p1}%;background:var(--spent-bar)"></i><i style="width:${Math.min(p2,100-p1)}%;background:var(--commit-bar)"></i>`;
+  let h='';
+  CATS.forEach((cn,ci)=>{
+    let rows = L.filter(l=>l.cat===ci);
+    if(q) rows = rows.filter(l=>l.name.includes(q) || l.items.some(i=>i.t.includes(q)));
+    if(!rows.length) return;
+    const s={base:0,budget:0,spent:0,plan:0}; rows.forEach(l=>{s.base+=l.base;s.budget+=l.budget;s.spent+=l.spent;s.plan+=planSum(l.id)});
+    const isOpen = open.has(ci) || !!q;
+    h += rowHtml('cat'+(isOpen?' open':''), `${cn} <span class="sm">내역 ${rows.length}</span>`, s, `data-cat="${ci}"`, false);
+    if(isOpen) rows.forEach(l=>{
+      const hasSub = l.rows.length>1, subOpen = openSub.has(l.id);
+      h += rowHtml('line'+(hasSub?' has-sub'+(subOpen?' open':''):''), esc(l.name)+(hasSub?` <span class="sm">하위 ${l.rows.length}</span>`:''), {base:l.base,budget:l.budget,spent:l.spent,plan:planSum(l.id)}, `data-id="${l.id}"`, true);
+      if(hasSub && subOpen) l.rows.forEach(r=>{ h += subHtml(l, r); });
+    });
+  });
+  h += rowHtml('total','합계',T,'',false);
+  document.getElementById('tb').innerHTML = h;
+}
+function rowHtml(cls,name,s,attr,dbl){
+  const rem=s.budget-s.spent-s.plan, real=s.budget-s.spent, pct=s.budget?s.spent/s.budget*100:0, d=s.budget-s.base;
+  const dc = dbl?' dbl':'';
+  return `<tr class="${cls}" ${attr}><td class="name">${name}</td><td class="c-sub">${fmt(s.base)}</td>`+
+    `<td class="c-blue">${fmt(s.budget)}${d?`<div class="sm">${d>0?'+':''}${fmt(d)}</div>`:''}</td>`+
+    (cls.startsWith('cat')?`<td class="c-green${s.spent?' dbl':''}" data-k="catspent">${s.spent?fmt(s.spent):'·'}</td>`:`<td class="c-green${dc}" data-k="spent">${s.spent?fmt(s.spent):'·'}</td>`)+
+    (cls.startsWith('cat')?`<td class="c-orange dbl" data-k="catplan">${s.plan?fmt(s.plan):'<span class="sm">입력</span>'}</td>`:`<td class="c-orange${dc}" data-k="plan">${s.plan?fmt(s.plan):(dbl?'<span class="sm">입력</span>':'·')}</td>`)+
+    `<td class="${rem<0?'c-red':''}">${fmt(rem)}<div class="sm">실잔액 ${fmt(real)}</div></td>`+
+    `<td><span class="pct">${pct.toFixed(0)}%<span class="b"><i style="width:${Math.min(100,pct)}%"></i></span></span></td></tr>`;
+}
+function subHtml(l,r){
+  const sp=planOwn(l.id+':'+r.row), rem=r.budget-r.spent-sp, real=r.budget-r.spent, pct=r.budget?r.spent/r.budget*100:0;
+  return `<tr class="sub" data-id="${l.id}" data-row="${r.row}"><td class="name"><span class="tree">└</span>${esc(r.acct)}</td><td class="c-sub">·</td>`+
+    `<td class="c-blue">${fmt(r.budget)}</td><td class="c-green${r.spent?' dbl':''}" data-k="subspent">${r.spent?fmt(r.spent):'·'}</td>`+
+    `<td class="c-orange dbl" data-k="subplan">${sp?fmt(sp):'<span class="sm">입력</span>'}</td>`+
+    `<td class="${rem<0?'c-red':''}">${fmt(rem)}<div class="sm">실잔액 ${fmt(real)}</div></td>`+
+    `<td><span class="pct">${pct.toFixed(0)}%<span class="b"><i style="width:${Math.min(100,pct)}%"></i></span></span></td></tr>`;
+}
+const M = {bg:document.getElementById('mbg'),t:document.getElementById('mt'),s:document.getElementById('ms'),b:document.getElementById('mb'),f:document.getElementById('mf')};
+function closeM(){M.bg.style.display='none';document.documentElement.classList.remove('modal-open')}
+new MutationObserver(()=>{if(M.bg.style.display==='flex')document.documentElement.classList.add('modal-open')}).observe(M.bg,{attributes:true,attributeFilter:['style']});
+M.bg.addEventListener('wheel',e=>{const b=e.target.closest('.modal .body');if(!b){e.preventDefault();return}const up=e.deltaY<0;if((up&&b.scrollTop<=0)||(!up&&b.scrollTop+b.clientHeight>=b.scrollHeight-1))e.preventDefault()},{passive:false});
+document.getElementById('mx').onclick=closeM; M.bg.onclick=e=>{if(e.target===M.bg)closeM()};
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeM()});
+function showSpent(l,row){
+  const sr = row ? l.rows.find(r=>r.row===row) : null;
+  const src = sr ? l.items.filter(i=>i.row===row) : l.items;
+  const total = sr ? sr.spent : l.spent;
+  const multi = !sr && l.rows.length>1;
+  M.t.textContent = l.name+(sr?' · '+sr.acct:'')+' · 집행완료 상세';
+  M.s.textContent = `집행완료 ${fmt(total)}원 · ${src.length}건`+(multi?` · ${l.rows.map(r=>r.acct).join(', ')}`:'');
+  const items=[...src].sort((a,b)=>a.d.localeCompare(b.d));
+  M.b.innerHTML = items.length ? `<table><thead><tr><th style="text-align:left">일자</th><th class="name">적요</th>${multi?'<th style="text-align:left">계정과목</th>':''}<th>금액</th></tr></thead><tbody>`+
+    items.map(i=>`<tr><td style="text-align:left">${i.d?i.d.slice(5).replace('-','.'):'-'}</td><td class="name">${esc(i.t)}</td>${multi?`<td style="text-align:left" class="c-sub">${esc(i.acct)}</td>`:''}<td>${fmt(i.a)}</td></tr>`).join('')+
+    `<tr class="total"><td colspan="${multi?3:2}" class="name">합계</td><td>${fmt(total)}</td></tr></tbody></table>` : '<p class="c-sub">집행 내역이 없습니다.</p>';
+  M.f.innerHTML='<button onclick="closeM()">닫기</button>'; M.bg.style.display='flex';
+}
+function showCatSpent(ci){
+  const ls=DATA.lines.filter(l=>l.cat===ci);
+  const items=[]; ls.forEach(l=>l.items.forEach(i=>items.push({...i,ln:l.name})));
+  items.sort((a,b)=>a.d.localeCompare(b.d));
+  const total=ls.reduce((a,l)=>a+l.spent,0);
+  M.t.textContent = CATS[ci]+' · 집행완료 상세 (전체)';
+  M.s.textContent = `집행완료 ${fmt(total)}원 · ${items.length}건 · 내역 ${ls.filter(l=>l.spent).length}개`;
+  M.b.innerHTML = items.length ? `<table><thead><tr><th style="text-align:left">일자</th><th class="name">내역</th><th class="name">적요</th><th style="text-align:left">계정과목</th><th>금액</th></tr></thead><tbody>`+
+    items.map(i=>`<tr><td style="text-align:left">${i.d?i.d.slice(5).replace('-','.'):'-'}</td><td class="name c-sub">${esc(i.ln)}</td><td class="name">${esc(i.t)}</td><td style="text-align:left" class="c-sub">${esc(i.acct)}</td><td>${fmt(i.a)}</td></tr>`).join('')+
+    `<tr class="total"><td colspan="4" class="name">합계</td><td>${fmt(total)}</td></tr></tbody></table>` : '<p class="c-sub">집행 내역이 없습니다.</p>';
+  M.f.innerHTML='<button onclick="closeM()">닫기</button>'; M.bg.style.display='flex';
+}
+function showPlan(l,row){
+  const sr = row ? l.rows.find(r=>r.row===row) : null;
+  const multi = !sr && l.rows.length>1;
+  const groups = sr ? [{key:l.id+':'+row,label:sr.acct}]
+    : [{key:String(l.id),label:multi?'공통':''}].concat(multi?l.rows.map(r=>({key:l.id+':'+r.row,label:r.acct})):[]);
+  planModal({title:l.name+(sr?' · '+sr.acct:'')+' · 집행 예정', bud:sr?sr.budget:l.budget, spt:sr?sr.spent:l.spent, groups, hasSub:multi,
+    colName:'계정과목', selGroups:multi?groups.slice(1).concat(groups[0]):groups, addKey:multi?groups[1].key:groups[0].key,
+    selHint:' 하위 항목(계정과목)을 골라 넣으면 하위 줄과 이 줄에 함께 반영됩니다.'});
+}
+function showCatPlan(ci){
+  const ls = DATA.lines.filter(l=>l.cat===ci); const groups=[];
+  ls.forEach(l=>{ groups.push({key:String(l.id),label:l.name}); if(l.rows.length>1) l.rows.forEach(r=>groups.push({key:l.id+':'+r.row,label:l.name+' · '+r.acct})); });
+  const sel = []; ls.forEach(l=>{ if(l.rows.length>1) l.rows.forEach(r=>sel.push({key:l.id+':'+r.row,label:l.name+' · '+r.acct})); else sel.push({key:String(l.id),label:l.name}); });
+  planModal({title:CATS[ci]+' · 집행 예정 (전체)', bud:ls.reduce((a,l)=>a+l.budget,0), spt:ls.reduce((a,l)=>a+l.spent,0), groups, hasSub:true,
+    colName:'내역', selGroups:sel, addKey:sel[0].key, selHint:' 내역을 골라 넣으면 그 내역 줄과 이 비목에 함께 반영됩니다.', wide:true});
+}
+function planModal(o){
+  const groups=o.groups, hasSub=o.hasSub;
+  M.t.textContent = o.title;  let addKey = o.addKey;
+  const draw=()=>{
+    const bud=o.bud, spt=o.spt;
+    const sum=groups.reduce((a,g)=>a+planOwn(g.key),0), rem=bud-spt-sum;
+    M.s.textContent = `현재예산 ${fmt(bud)} · 집행완료 ${fmt(spt)} · 예정 ${fmt(sum)} · 잔액 ${fmt(rem)}`;
+    const list=[]; groups.forEach(g=>(plans[g.key]||[]).forEach((p,i)=>list.push({g,i,p})));
+    const col = hasSub ? '<th style="text-align:left">'+o.colName+'</th>' : '';
+    M.b.innerHTML = (list.length?`<table><thead><tr>${col}<th class="name">사유</th><th style="text-align:left">예정 시기</th><th>예정 금액</th><th></th></tr></thead><tbody>`+
+      list.map((x,n)=>`<tr>${hasSub?`<td style="text-align:left" class="c-sub">${esc(x.g.label)}</td>`:''}<td class="name ed" data-n="${n}" data-f="r" title="더블클릭하여 수정">${esc(x.p.r)}</td><td class="ed" style="text-align:left" data-n="${n}" data-f="m" title="더블클릭하여 수정">${esc(x.p.m||'-')}</td><td class="ed" data-n="${n}" data-f="a" title="더블클릭하여 수정">${fmt(x.p.a)}</td><td><button data-del="${n}">삭제</button></td></tr>`).join('')+
+      `<tr class="total">${hasSub?'<td></td>':''}<td class="name">합계</td><td></td><td>${fmt(sum)}</td><td></td></tr></tbody></table><div class="sm" style="margin-top:4px">사유·예정 시기·예정 금액을 <b>더블클릭</b>하면 수정할 수 있습니다. Enter로 저장, Esc로 취소.</div>`:'<p class="c-sub">입력된 집행 예정이 없습니다.</p>')+
+      `<form class="form${hasSub?' form5':''}${o.wide?' wide':''}" id="pform" autocomplete="off">`+
+      (hasSub?`<select id="pk">${o.selGroups.map(g=>`<option value="${g.key}"${g.key===addKey?' selected':''}>${esc(g.label)}</option>`).join('')}</select>`:'')+
+      `<input id="pr" placeholder="사유 (예: 12월 특강 강사료)"><input id="pm" placeholder="예정 시기 (예: 12월)"><input id="pa" inputmode="numeric" placeholder="예정 금액(원)"><button type="submit" class="primary" id="padd">추가</button></form><div class="sm" style="margin-top:6px">입력 후 <b>Enter</b>를 눌러도 저장됩니다.${hasSub?o.selHint:''}</div>`+
+      (rem<0?`<p class="c-red sm">집행 예정을 더하면 현재예산을 ${fmt(-rem)}원 넘습니다.</p>`:'');
+    M.b.querySelectorAll('td.ed').forEach(td=>td.ondblclick=()=>{
+      if(td.querySelector('input'))return;
+      const x=list[+td.dataset.n], f=td.dataset.f, p=x.p;
+      const inp=document.createElement('input'); inp.className='edit-in';
+      inp.value = f==='a' ? (+p.a).toLocaleString('ko-KR') : (p[f]||'');
+      if(f==='a'){inp.inputMode='numeric';inp.style.textAlign='right';inp.oninput=()=>{const v=inp.value.replace(/[^\d]/g,'');inp.value=v?(+v).toLocaleString('ko-KR'):''}}
+      td.textContent=''; td.appendChild(inp); inp.focus(); inp.select();
+      let done=false;
+      const commit=()=>{ if(done)return; done=true;
+        if(f==='a'){const v=+inp.value.replace(/[^\d]/g,''); if(v>0)p.a=v;}
+        else if(f==='r'){const v=inp.value.trim(); if(v)p.r=v;}
+        else p.m=inp.value.trim();
+        save(); draw(); render(); };
+      const cancel=()=>{ if(done)return; done=true; draw(); };
+      inp.onkeydown=e=>{ if(e.key==='Enter'&&!e.isComposing&&e.keyCode!==229){e.preventDefault();commit()}
+        else if(e.key==='Enter'){e.preventDefault();setTimeout(commit,0)}
+        else if(e.key==='Escape'){e.preventDefault();e.stopPropagation();cancel()} };
+      inp.onblur=()=>setTimeout(commit,0);
+    });
+    M.b.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{const x=list[+b.dataset.del];plans[x.g.key].splice(x.i,1);if(!plans[x.g.key].length)delete plans[x.g.key];save();draw();render()});
+    const pk=document.getElementById('pk'); if(pk) pk.onchange=()=>{addKey=pk.value};
+    const add=()=>{if(Date.now()-(window.__lastAdd||0)<400)return;const r=document.getElementById('pr').value.trim(),a=+document.getElementById('pa').value.replace(/[^\d]/g,''),m=document.getElementById('pm').value.trim();
+      if(!r||!a){document.getElementById(!r?'pr':'pa').focus();return}window.__lastAdd=Date.now();if(pk)addKey=pk.value;(plans[addKey]=plans[addKey]||[]).push({r,a,m});save();draw();render()};
+    document.getElementById('pform').onsubmit=e=>{e.preventDefault();add()};
+    M.b.querySelectorAll('.form input').forEach(x=>x.onkeydown=e=>{if(e.key==='Enter'&&(e.isComposing||e.keyCode===229)){e.preventDefault();setTimeout(add,0)}});
+    setTimeout(()=>{const f=document.getElementById('pr');if(f)f.focus()},0);
+    document.getElementById('pa').oninput=e=>{const v=e.target.value.replace(/[^\d]/g,'');e.target.value=v?(+v).toLocaleString('ko-KR'):''};
+  };
+  draw(); M.f.innerHTML='<button onclick="closeM()">닫기</button>'; M.bg.style.display='flex';
+}document.getElementById('tb').addEventListener('click',e=>{const tdp=e.target.closest('td.dbl');if(tdp&&tdp.dataset.k==='catplan'){showCatPlan(+tdp.parentElement.dataset.cat);return}if(tdp&&tdp.dataset.k==='catspent'){showCatSpent(+tdp.parentElement.dataset.cat);return}if(tdp){const l=DATA.lines.find(x=>x.id===+tdp.parentElement.dataset.id);const k=tdp.dataset.k;k==='spent'?showSpent(l):k==='subspent'?showSpent(l,+tdp.parentElement.dataset.row):k==='subplan'?showPlan(l,+tdp.parentElement.dataset.row):showPlan(l);return}const ls=e.target.closest('tr.has-sub');if(ls){const id=+ls.dataset.id;openSub.has(id)?openSub.delete(id):openSub.add(id);render();return}const tr=e.target.closest('tr.cat');if(!tr)return;const c=+tr.dataset.cat;open.has(c)?open.delete(c):open.add(c);render()});
+document.getElementById('q').oninput=render;
+document.getElementById('openAll').onclick=e=>{if(open.size===CATS.length){open.clear();openSub.clear();e.target.textContent='모두 펼치기'}else{CATS.forEach((_,i)=>open.add(i));DATA.lines.forEach(l=>{if(l.rows.length>1)openSub.add(l.id)});e.target.textContent='모두 접기'}render()};
+document.getElementById('exportBtn').onclick=()=>{const b=new Blob([JSON.stringify(plans,null,1)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='집행예정.json';a.click()};
+document.getElementById('importBtn').onclick=()=>document.getElementById('importFile').click();
+document.getElementById('importFile').onchange=async e=>{try{plans=JSON.parse(await e.target.files[0].text())||{};save();render()}catch(err){M.t.textContent='가져오기 실패';M.s.textContent='';M.b.innerHTML='<p>JSON 파일 형식이 아닙니다.</p>';M.f.innerHTML='<button onclick="closeM()">닫기</button>';M.bg.style.display='flex'}};
+render();
+</script>
+</body>
+</html>
